@@ -11,7 +11,7 @@ English listing copy for API.market (20% fee, same-day payout, auto-generated MC
 | **Category** | Developer Tools / DevOps & Security (secondary: Infrastructure, Compliance) |
 | **Tags** | end of life, eol, deprecation, tech stack audit, devops, sre, security, compliance, lifecycle, upgrade, kubernetes, python, nodejs, postgresql, ubuntu, nginx, react, ci/cd, sbom, mcp, ai-agent |
 | **OpenAPI spec** | `docs/openapi.json` (OpenAPI 3.1, stable operationIds) |
-| **Base URL for listing** | `https://stack-eol-risk-radar-api.onrender.com` (replace with your Render URL) |
+| **Base URL for listing** | `https://stack-eol-risk-radar-api.onrender.com` |
 | **Health check** | `GET /health` |
 | **Auth** | API.market managed key (the header API.market shows in your dashboard, e.g. `Authorization: Bearer $API_MARKET_KEY`) |
 
@@ -292,7 +292,7 @@ cycle with the longest remaining EOL; SUPPORTED items keep their current cycle.
 
 1. Deploy the service (Render free — `render.yaml` included — or Docker) and confirm `GET /health` → `{"status":"ok"}`.
 2. In API.market dashboard: **Create API → Import from OpenAPI** and upload `docs/openapi.json` (or paste the deployed `/openapi.json`).
-3. Set base URL to `https://<service>` and configure auth as API.market requires.
+3. Set base URL to `https://stack-eol-risk-radar-api.onrender.com` and configure auth as API.market requires.
 4. Check that API.market auto-generated the MCP endpoint and exposes the 4 tools (`health_check`, `stack_eol_product_status`, `stack_eol_audit`, `stack_eol_upcoming`).
 5. Create the plans (Free 20/mo · Pro $19 1,000/mo · Ultra $49 5,000/mo).
 6. Test an end-to-end call through the marketplace and through the MCP endpoint.

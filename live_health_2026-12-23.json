@@ -1,0 +1,1 @@
+{"status":"ok","service":"stack-eol-risk-radar","version":"1.0.0","sources":["endoflife.date/api/all.json","endoflife.date/api/{product}.json"]}
