@@ -1,0 +1,559 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Stack EOL & Deprecation Risk Radar API",
+    "description": "\n**Audit a technology stack for end-of-life (EOL) and deprecation risk in one call — get a 0–100\n`eol_risk_score`, a typed `status`, an upgrade target and a CI/CD gate for AI agents and DevOps/security teams.**\n\nStack EOL & Deprecation Risk Radar sits on top of the **official, keyless endoflife.date API**\n(community-maintained lifecycle data for ~490 products: Python, Node.js, PostgreSQL, Kubernetes, Ubuntu,\nnginx, React, Django, …). Instead of dumping a list of dates, it resolves each `product@version` to the\npublished release cycle, evaluates it against a reference date and returns:\n\n- **`status`** — `END_OF_LIFE` (EOL date passed or eol=true) · `CRITICAL_SOON` (EOL ≤ 90 days) ·\n  `WARNING` (EOL ≤ 180 days) · `SUPPORTED` (> 180 days or no EOL announced) · `UNKNOWN` (no data).\n- **`eol_risk_score` (0–100)** + `risk_band` (`critical` 80–100 · `high` 60–79 · `medium` 40–59 ·\n  `low` 20–39 · `minimal` 0–19 · `unknown`) with an auditable `eol_risk.components` breakdown:\n  `score = min(100, eol_proximity + security_support + patch_currency)`\n  - `eol_proximity` (0–70): END_OF_LIFE 70 · CRITICAL_SOON 1–30 d 65 / 31–90 d 55 · WARNING 91–180 d 40 ·\n    SUPPORTED 181–365 d 25 / 366–730 d 12 / 731+ d 4 · no EOL announced 0\n  - `security_support` (0–20): the cycle's `support` date when it ends before its EOL\n    (ended 20 · 1–30 d 18 · 31–90 d 14 · 91–180 d 10 · 181–365 d 4)\n  - `patch_currency` (0–15): requested version is not the latest patch of the cycle +10 · latest release\n    in the cycle older than 365 d +10 / older than 180 d +5 (cap 15)\n- **Upgrade target** — `recommended_upgrade_cycle`, `recommended_upgrade` (latest patch, EOL, days left,\n  `upgrade_cycles_skipped`, rationale), `latest_patch`, `latest_release_date`, `update_available`.\n- **Lifecycle detail** — `eol_date`, `days_until_eol`, `release_date`, `support_end`, `support_status`,\n  `is_lts`, `lts_start_date`, `extended_support_end`, `extended_support_active`, `cycles_behind_latest`.\n- **CI/CD gate** — `/v1/audit-stack` returns `ci_should_fail`, `ci_exit_code`, `ci_reasons[]` and the echoed\n  `ci_gate` thresholds, so a pipeline or AI agent can branch on one boolean.\n\n### Endpoints\n\n| Method | Path | operationId (MCP tool name) | Purpose |\n| --- | --- | --- | --- |\n| GET | `/health` | `health_check` | Liveness probe |\n| GET | `/` | `service_index` | Service metadata, scoring model, endpoint list |\n| GET | `/v1/product-status` | `stack_eol_product_status` | EOL risk for one `product[@version]` |\n| GET | `/v1/audit-stack` | `stack_eol_audit` | Batch-audit up to 50 stack items + CI/CD gate |\n| GET | `/v1/upcoming-eols` | `stack_eol_upcoming` | Cycles whose EOL falls within the next N days |\n\n### Stack item syntax\n\n`product`, `product version`, `product@version`, `product:version` or `product==version` — e.g.\n`python`, `python 3.9.18`, `nodejs@20.11.1`, `k8s:1.33.5`, `ubuntu 22.04`, `postgres 15`, `react 18.3.1`.\nCommon aliases are resolved to endoflife.date slugs (`node` → `nodejs`, `postgres` → `postgresql`,\n`k8s` → `kubernetes`, `golang` → `go`, `.net` → `dotnet`, …). When no version is given, the newest\npublished cycle is assessed and `cycle_assumption` says so.\n\n### Notes and honest limits\n\n- **Informational only — not a security guarantee or vendor notice.** EOL dates are community-maintained\n  (endoflife.date aggregates vendor lifecycle pages). Verify against the vendor's official policy before\n  procurement or production decisions. Independent tool, not affiliated with endoflife.date.\n- A version that matches no published cycle (`version_matches_no_published_cycle`) or a product not in the\n  endoflife.date catalog returns **HTTP 200 with `status: UNKNOWN`**, plus `suggestions[]` /\n  `available_cycles[]` — never an invented date.\n- `/v1/upcoming-eols` scans the `products` you pass (max 60). When omitted it scans a built-in default list\n  of 32 popular stack products (Python, Node.js, PostgreSQL, MySQL, Kubernetes, Ubuntu, nginx, React, …).\n- Data is fetched live from endoflife.date (public, keyless) and cached in-process for a short TTL.\n",
+    "contact": {
+      "name": "Stack EOL & Deprecation Risk Radar API"
+    },
+    "license": {
+      "name": "Commercial API - RapidAPI / API.market listing"
+    },
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current host (RapidAPI / API.market gateway or direct deployment)"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Service index",
+        "description": "Service metadata, version, endpoint list, scoring model and usage notes.",
+        "operationId": "service_index",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Service Index"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health check",
+        "description": "Liveness probe. Returns status, service name, version and the live source list.",
+        "operationId": "health_check",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Check"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/product-status": {
+      "get": {
+        "tags": [
+          "product-status"
+        ],
+        "summary": "EOL risk and upgrade target for one product@version",
+        "description": "Assess one technology stack item against endoflife.date lifecycle data at the reference date `as_of`. Pass `product` (slug or common alias: python, nodejs, postgresql, kubernetes, ubuntu, nginx, react, django, …) and optionally `version` (e.g. `3.9.18`, `20.11.1`, `1.33.5`, `22.04`; matched to the most specific published cycle). Returns `status` (END_OF_LIFE / CRITICAL_SOON / WARNING / SUPPORTED / UNKNOWN), `eol_risk_score` (0-100) with an auditable breakdown, `eol_date` / `days_until_eol`, `support_end` / `support_status`, `latest_patch`, `update_available`, `recommended_upgrade_cycle` + `recommended_upgrade` target details, `action_required` steps and `source_urls`. Unknown products or versions return HTTP 200 with `status: UNKNOWN` plus `suggestions` / `available_cycles`.",
+        "operationId": "stack_eol_product_status",
+        "parameters": [
+          {
+            "name": "product",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "Product name or alias: endoflife.date slug (`python`, `nodejs`, `postgresql`, `kubernetes`, `ubuntu`, `nginx`, `react`) or common alias (`node`, `k8s`, `postgres`, `golang`, `.net`).",
+              "examples": [
+                "python"
+              ],
+              "title": "Product"
+            },
+            "description": "Product name or alias: endoflife.date slug (`python`, `nodejs`, `postgresql`, `kubernetes`, `ubuntu`, `nginx`, `react`) or common alias (`node`, `k8s`, `postgres`, `golang`, `.net`)."
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional version to match to a cycle: `3.9.18` → cycle `3.9`; `20.11.1` → `20`; `1.33.5` → `1.33`; `22.04` → `22.04`. When omitted, the newest published cycle is assessed.",
+              "examples": [
+                "3.9.18"
+              ],
+              "title": "Version"
+            },
+            "description": "Optional version to match to a cycle: `3.9.18` → cycle `3.9`; `20.11.1` → `20`; `1.33.5` → `1.33`; `22.04` → `22.04`. When omitted, the newest published cycle is assessed."
+          },
+          {
+            "name": "include_cycles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "When true, include a `cycles[]` list (newest first, up to 100) scoring every published cycle of the product.",
+              "default": false,
+              "title": "Include Cycles"
+            },
+            "description": "When true, include a `cycles[]` list (newest first, up to 100) scoring every published cycle of the product."
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Reference date for days-until math (YYYY-MM-DD). Default: today (UTC). Pass a date to reproduce or project a snapshot.",
+              "examples": [
+                "2026-12-23"
+              ],
+              "title": "As Of"
+            },
+            "description": "Reference date for days-until math (YYYY-MM-DD). Default: today (UTC). Pass a date to reproduce or project a snapshot."
+          },
+          {
+            "name": "X-RapidAPI-Proxy-Secret",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Rapidapi-Proxy-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full EOL risk assessment for one product/version (or UNKNOWN with suggestions).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Stack Eol Product Status"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit-stack": {
+      "get": {
+        "tags": [
+          "audit-stack"
+        ],
+        "summary": "Batch stack EOL audit with CI/CD gate",
+        "description": "Audit up to 50 stack items in one call. Pass `stack` as a comma- or newline-separated list of `product[@version]` items (e.g. `python 3.9.18, nodejs@20.11.1, postgresql 15, ubuntu 22.04, nginx`). Every item gets the full `/v1/product-status` assessment, sorted by risk score (highest first). The response carries a CI/CD gate decision: `ci_should_fail` is true when any item's `status` is in `fail_on_statuses` (default `END_OF_LIFE,CRITICAL_SOON`), or its `eol_risk_score` is >= `fail_on_score` (default 80), or `fail_on_unknown=true` and the item is UNKNOWN. `ci_exit_code` (0/1) and `ci_reasons[]` make branching trivial for pipelines and AI agents.",
+        "operationId": "stack_eol_audit",
+        "parameters": [
+          {
+            "name": "stack",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 6000,
+              "description": "Comma- or newline-separated stack items, format `product[@version]` (also accepts `product version`, `product:version`, `product==version`). Up to 50 items; exact duplicates are removed and counted in `summary.duplicates_removed`.",
+              "examples": [
+                "python 3.9.18, nodejs@20.11.1, postgresql 15, ubuntu 22.04, nginx, k8s:1.33.5"
+              ],
+              "title": "Stack"
+            },
+            "description": "Comma- or newline-separated stack items, format `product[@version]` (also accepts `product version`, `product:version`, `product==version`). Up to 50 items; exact duplicates are removed and counted in `summary.duplicates_removed`."
+          },
+          {
+            "name": "fail_on_statuses",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Comma-separated statuses that fail the gate: END_OF_LIFE, CRITICAL_SOON, WARNING, SUPPORTED, UNKNOWN. An empty string disables the status check.",
+              "examples": [
+                "END_OF_LIFE,CRITICAL_SOON"
+              ],
+              "default": "END_OF_LIFE,CRITICAL_SOON",
+              "title": "Fail On Statuses"
+            },
+            "description": "Comma-separated statuses that fail the gate: END_OF_LIFE, CRITICAL_SOON, WARNING, SUPPORTED, UNKNOWN. An empty string disables the status check."
+          },
+          {
+            "name": "fail_on_score",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 0,
+              "description": "Fail the gate when any scored item's eol_risk_score is >= this value (default 80).",
+              "default": 80,
+              "title": "Fail On Score"
+            },
+            "description": "Fail the gate when any scored item's eol_risk_score is >= this value (default 80)."
+          },
+          {
+            "name": "fail_on_unknown",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "When true, any UNKNOWN item (product not in endoflife.date or version not matched) also fails the gate.",
+              "default": false,
+              "title": "Fail On Unknown"
+            },
+            "description": "When true, any UNKNOWN item (product not in endoflife.date or version not matched) also fails the gate."
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Reference date for days-until math (YYYY-MM-DD). Default: today (UTC).",
+              "examples": [
+                "2026-12-23"
+              ],
+              "title": "As Of"
+            },
+            "description": "Reference date for days-until math (YYYY-MM-DD). Default: today (UTC)."
+          },
+          {
+            "name": "X-RapidAPI-Proxy-Secret",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Rapidapi-Proxy-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Risk-ranked stack items, summary counts, ci_should_fail / ci_exit_code / ci_reasons and evidence.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Stack Eol Audit"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/upcoming-eols": {
+      "get": {
+        "tags": [
+          "upcoming-eols"
+        ],
+        "summary": "Cycles reaching end-of-life within the next N days",
+        "description": "EOL radar for the next `days` days (default 180): scans each requested product's published cycles and returns every cycle whose `eol` date falls in `[as_of, as_of + days]`, sorted by `days_until_eol` ascending. Each item carries `status` (CRITICAL_SOON / WARNING / SUPPORTED, or END_OF_LIFE when EOL is today), `eol_risk_score`, `risk_band`, `support_end`, `latest_patch` and a suggested `recommended_upgrade_cycle`. Pass `products` as comma-separated slugs (max 60). When omitted, the built-in default list of 32 popular stack products is scanned (Python, Node.js, PostgreSQL, MySQL, Kubernetes, Ubuntu, nginx, React, Django, …).",
+        "operationId": "stack_eol_upcoming",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3650,
+              "minimum": 1,
+              "description": "How many days ahead to scan for EOL dates (default 180).",
+              "default": 180,
+              "title": "Days"
+            },
+            "description": "How many days ahead to scan for EOL dates (default 180)."
+          },
+          {
+            "name": "products",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1500
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated endoflife.date product slugs to scan (max 60). Omit to scan the built-in default list of 32 popular stack products. Unknown slugs are listed in `unknown_products[]` with suggestions.",
+              "examples": [
+                "python, nodejs, kubernetes, ubuntu, nginx, react"
+              ],
+              "title": "Products"
+            },
+            "description": "Comma-separated endoflife.date product slugs to scan (max 60). Omit to scan the built-in default list of 32 popular stack products. Unknown slugs are listed in `unknown_products[]` with suggestions."
+          },
+          {
+            "name": "lts_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only include cycles whose `lts` field is truthy (LTS release line).",
+              "default": false,
+              "title": "Lts Only"
+            },
+            "description": "Only include cycles whose `lts` field is truthy (LTS release line)."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional comma-separated status filter: END_OF_LIFE, CRITICAL_SOON, WARNING, SUPPORTED.",
+              "examples": [
+                "CRITICAL_SOON,WARNING"
+              ],
+              "title": "Status"
+            },
+            "description": "Optional comma-separated status filter: END_OF_LIFE, CRITICAL_SOON, WARNING, SUPPORTED."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Maximum upcoming cycles returned (default 100; full count in summary.upcoming_count).",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Maximum upcoming cycles returned (default 100; full count in summary.upcoming_count)."
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Reference date for the window start and days-until math (YYYY-MM-DD). Default: today (UTC).",
+              "examples": [
+                "2026-12-23"
+              ],
+              "title": "As Of"
+            },
+            "description": "Reference date for the window start and days-until math (YYYY-MM-DD). Default: today (UTC)."
+          },
+          {
+            "name": "X-RapidAPI-Proxy-Secret",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Rapidapi-Proxy-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming EOL cycles in the window with summary counts, unknown products and evidence.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Stack Eol Upcoming"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "health",
+      "description": "Liveness and service info"
+    },
+    {
+      "name": "product-status",
+      "description": "EOL risk assessment for a single product@version"
+    },
+    {
+      "name": "audit-stack",
+      "description": "Batch stack audit with CI/CD gate decision"
+    },
+    {
+      "name": "upcoming-eols",
+      "description": "Cycles whose EOL falls within the next N days"
+    }
+  ]
+}
