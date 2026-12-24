@@ -1,5 +1,7 @@
 # API.market Listing — Stack EOL & Deprecation Risk Radar API
 
+> Status (2026-12-25): submitted to API.market — **In Review** (re-submitted 2026-12-24). Active plans: **Free trial** $0 · 50 calls / 7 days (HARD) · **Pro** $19/mo · 1,000 · **Ultra** $49/mo · 5,000. Live health: https://stack-eol-risk-radar-api.onrender.com/health · Catalog: https://tehygh-hue.github.io/b2b-api-mcp-hub/#stack-eol-radar
+
 English listing copy for API.market (20% fee, same-day payout, auto-generated MCP endpoint from OpenAPI).
 
 ## Listing fields
@@ -95,7 +97,7 @@ Suggested MCP tool description overrides (if API.market lets you edit them):
 
 | Plan | Price | Quota | Notes |
 | --- | --- | --- | --- |
-| **Free** | $0 / mo | 20 requests / month | Evaluation, single product lookups |
+| **Free trial** | $0 | 50 calls / 7 days (HARD) | Evaluation, single product lookups |
 | **Pro** | $19 / mo | 1,000 requests / month | Weekly stack audits, CI jobs, Slack bots |
 | **Ultra** | $49 / mo | 5,000 requests / month | Daily agent polling, multi-repo/org stack audits |
 
@@ -294,7 +296,7 @@ cycle with the longest remaining EOL; SUPPORTED items keep their current cycle.
 2. In API.market dashboard: **Create API → Import from OpenAPI** and upload `docs/openapi.json` (or paste the deployed `/openapi.json`).
 3. Set base URL to `https://stack-eol-risk-radar-api.onrender.com` and configure auth as API.market requires.
 4. Check that API.market auto-generated the MCP endpoint and exposes the 4 tools (`health_check`, `stack_eol_product_status`, `stack_eol_audit`, `stack_eol_upcoming`).
-5. Create the plans (Free 20/mo · Pro $19 1,000/mo · Ultra $49 5,000/mo).
+5. Create the plans (Free trial $0 · 50 calls / 7 days HARD limit · Pro $19 1,000/mo · Ultra $49 5,000/mo).
 6. Test an end-to-end call through the marketplace and through the MCP endpoint.
 
 ## Notes

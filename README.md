@@ -11,6 +11,35 @@ AI 에이전트(MCP)와 DevOps·보안·감사팀이 바로 분기할 수 있는
 
 > Informational only — not a security guarantee or vendor notice. Independent tool, not affiliated with endoflife.date.
 
+## 라이브 서비스 · 배포 상태 (2026-12-25)
+
+| 항목 | 값 |
+| --- | --- |
+| Base URL | https://stack-eol-risk-radar-api.onrender.com |
+| 헬스 체크 | https://stack-eol-risk-radar-api.onrender.com/health — HTTP 200 `{"status":"ok", ...}` (2026-12-25 실측) |
+| 문서 / OpenAPI | https://stack-eol-risk-radar-api.onrender.com/docs · https://stack-eol-risk-radar-api.onrender.com/openapi.json (저장소 `docs/openapi.json`과 동일) |
+| API.market | https://api.market/store/workflowrefugee/stack-eol-radar — **In Review** (2026-12-24 재제출 · 승인 전에는 404) |
+| MCP 엔드포인트 | https://prod.api.market/api/mcp/workflowrefugee/stack-eol-radar (API.market 승인 후 활성) |
+| 카탈로그(허브) | https://tehygh-hue.github.io/b2b-api-mcp-hub/#stack-eol-radar |
+
+### 빠른 실행 (라이브)
+
+```bash
+curl -s "https://stack-eol-risk-radar-api.onrender.com/v1/product-status?product=python&version=3.9.18"
+```
+
+위 Render URL로 직접 호출하면 인증 헤더 없이 동작한다(2026-12-25 실측). API.market 게이트웨이 경유 시에는 API.market 대시보드가 알려준 인증 헤더를 붙인다.
+
+### 요금제 (API.market, 2026-12-24 기준)
+
+| 플랜 | 가격 | 호출 한도 | 초과 처리 | 대상 |
+| --- | --- | --- | --- | --- |
+| **Free trial** | $0 | 50 calls / 7일 | HARD — 초과 호출 없음 | 평가용, 엔드포인트 5개 전부 |
+| **Pro** | $19 / mo | 1,000 calls / mo | HARD | Weekly stack audits, CI jobs, Slack bots |
+| **Ultra** | $49 / mo | 5,000 calls / mo | HARD | Daily agent polling, multi-repo/org stack audits |
+
+RapidAPI 리스팅 초안(`RAPIDAPI_LISTING.md`)의 사다리는 별도다: Free 20/mo · Pro $19/mo 1,000 · Ultra $49/mo 5,000 (아직 미제출).
+
 ## 엔드포인트
 
 | Method | Path | operationId (MCP 툴명) | 설명 |
@@ -174,7 +203,7 @@ docker run -p 8000:8000 -e PORT=8000 stack-eol-risk-radar-api
 
 ## 마켓플레이스 등록
 
-- **API.market**: `API_MARKET_LISTING.md` + `docs/openapi.json` 업로드 (operationId가 MCP 툴명이 된다)
+- **API.market** (**In Review**, 2026-12-24 재제출): `API_MARKET_LISTING.md` + `docs/openapi.json` 업로드 (operationId가 MCP 툴명이 된다)
 - **RapidAPI**: `RAPIDAPI_LISTING.md` + `docs/openapi.json` Import
 - **Zyla API Hub**: 같은 `docs/openapi.json` 재사용, base URL만 Zyla 배포 주소로
 

@@ -13,7 +13,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Iterator
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 
 from . import API_NAME, __version__
 from .radar import (
@@ -88,6 +88,9 @@ published cycle is assessed and `cycle_assumption` says so.
 - Data is fetched live from endoflife.date (public, keyless) and cached in-process for a short TTL.
 """
 
+from .openapi_examples import RESPONSE_EXAMPLES
+
+
 app = FastAPI(
     title="Stack EOL & Deprecation Risk Radar API",
     version=__version__,
@@ -96,8 +99,8 @@ app = FastAPI(
     redoc_url="/redoc",
     openapi_url="/openapi.json",
     contact={"name": "Stack EOL & Deprecation Risk Radar API"},
-    license_info={"name": "Commercial API - RapidAPI / API.market listing"},
-    servers=[{"url": "/", "description": "Current host (RapidAPI / API.market gateway or direct deployment)"}],
+    license_info={"name": "Commercial API - API.market listing"},
+    servers=[{"url": "/", "description": "Current host (API.market gateway or direct deployment)"}],
     openapi_tags=[
         {"name": "health", "description": "Liveness and service info"},
         {"name": "product-status", "description": "EOL risk assessment for a single product@version"},
@@ -106,20 +109,45 @@ app = FastAPI(
     ],
 )
 
+def _install_openapi_examples(application: FastAPI) -> None:
+    """Attach media-type-level 200 response examples (trimmed real live responses, 2026-12-25)."""
+    base_openapi = application.openapi
 
-def verify_proxy_secret(
-    x_rapidapi_proxy_secret: str | None = Header(default=None, alias="X-RapidAPI-Proxy-Secret"),
-) -> None:
+    def custom_openapi():
+        if application.openapi_schema:
+            return application.openapi_schema
+        schema = base_openapi()
+        paths = schema.get("paths", {})
+        for key, example in RESPONSE_EXAMPLES.items():
+            method, _, path = key.partition(" ")
+            operation = (paths.get(path) or {}).get(method.lower())
+            if operation is None:
+                continue
+            responses = operation.setdefault("responses", {})
+            content = responses.setdefault("200", {}).setdefault("content", {}).setdefault("application/json", {})
+            content.setdefault("example", example)
+        return schema
+
+    application.openapi = custom_openapi
+
+
+_install_openapi_examples(app)
+
+
+
+def verify_proxy_secret(request: Request) -> None:
     """Optional RapidAPI gateway check.
 
     When ``RAPIDAPI_PROXY_SECRET`` is set in the environment, business endpoints require the
     matching ``X-RapidAPI-Proxy-Secret`` header (RapidAPI sends it automatically).
-    When the variable is unset the check is disabled.
+    When the variable is unset the check is disabled. The header is read from the raw
+    request so it does not appear as an input parameter in the public OpenAPI schema.
     """
     expected = os.environ.get("RAPIDAPI_PROXY_SECRET")
     if not expected:
         return
-    if not x_rapidapi_proxy_secret or x_rapidapi_proxy_secret != expected:
+    supplied = request.headers.get("X-RapidAPI-Proxy-Secret")
+    if not supplied or supplied != expected:
         raise HTTPException(status_code=401, detail="Invalid or missing X-RapidAPI-Proxy-Secret header.")
 
 
