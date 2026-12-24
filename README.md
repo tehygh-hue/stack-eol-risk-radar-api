@@ -17,7 +17,7 @@ AI 에이전트(MCP)와 DevOps·보안·감사팀이 바로 분기할 수 있는
 | --- | --- |
 | Base URL | https://stack-eol-risk-radar-api.onrender.com |
 | 헬스 체크 | https://stack-eol-risk-radar-api.onrender.com/health — HTTP 200 `{"status":"ok", ...}` (2026-12-25 실측) |
-| 문서 / OpenAPI | https://stack-eol-risk-radar-api.onrender.com/docs · https://stack-eol-risk-radar-api.onrender.com/openapi.json (저장소 `docs/openapi.json`과 동일) |
+| 문서 / OpenAPI | https://stack-eol-risk-radar-api.onrender.com/docs · https://stack-eol-risk-radar-api.onrender.com/openapi.json (저장소 `docs/openapi.json`이 정본 · 2026-12-25 갱신, 다음 Render 배포 후 라이브 `/openapi.json`에 반영) |
 | API.market | https://api.market/store/workflowrefugee/stack-eol-radar — **In Review** (2026-12-24 재제출 · 승인 전에는 404) |
 | MCP 엔드포인트 | https://prod.api.market/api/mcp/workflowrefugee/stack-eol-radar (API.market 승인 후 활성) |
 | 카탈로그(허브) | https://tehygh-hue.github.io/b2b-api-mcp-hub/#stack-eol-radar |
